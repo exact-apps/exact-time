@@ -1,0 +1,1791 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" id="metaThemeColor" content="#000000">
+<title>Exact Time — Countdown Timer</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#000000;
+  --panel:#0d0d0d;
+  --panel-elev:#161616;
+  --flap-top:#141414;
+  --flap-bottom:#0c0c0c;
+  --line:rgba(255,255,255,.14);
+  --line-strong:rgba(255,255,255,.28);
+  --muted:rgba(255,255,255,.55);
+  --text:#ffffff;
+  --accent:#ffffff;
+  --accent-fg:#000000;
+  --danger:#ff6b6b;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  min-height:100vh;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  display:grid;
+  place-items:center;
+  padding:28px 16px;
+  transition:background-color .2s ease,color .2s ease;
+}
+.app{width:min(860px,100%);transition:width .25s ease}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.12em;font-size:12px}
+.brand-mark{
+  width:32px;height:32px;border-radius:9px;
+  background:var(--accent);
+  color:var(--accent-fg);
+  display:grid;place-items:center;font-size:15px;
+}
+.live{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:11px;letter-spacing:.12em}
+.dot{width:6px;height:6px;background:var(--accent);border-radius:50%}
+
+/* Tab Navigation */
+.tabs{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.tab-btn{
+  appearance:none;border:0;background:transparent;color:var(--muted);
+  font:inherit;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  padding:8px 16px;border-radius:9px;cursor:pointer;transition:background .16s,color .16s;
+}
+.tab-btn:hover{color:var(--text)}
+.tab-btn[aria-selected="true"]{background:var(--accent);color:var(--accent-fg)}
+.tab-btn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+.hero{text-align:center;margin:0 0 24px}
+.hero h1{font-size:clamp(26px,4.5vw,38px);font-weight:700;letter-spacing:-.04em;margin:0 0 6px}
+.hero p{color:var(--muted);margin:0;font-size:13px}
+
+.panel{
+  position:relative;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:20px;
+  padding:clamp(20px,4vw,34px);
+  transition:background-color .2s ease,border-color .2s ease,padding .25s ease;
+}
+
+/* Panel Top Row: Status + Focus Button */
+.panel-top{
+  display:flex;align-items:center;justify-content:center;
+  position:relative;margin-bottom:14px;min-height:30px;
+}
+.status{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  color:var(--accent);font-size:11px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;
+  text-align:center;
+}
+.status:before,.status:after{content:"";height:1px;width:24px;background:var(--line-strong)}
+.zen-btn{
+  position:absolute;right:0;top:50%;transform:translateY(-50%);
+  appearance:none;border:1px solid var(--line);background:var(--panel-elev);
+  color:var(--muted);border-radius:9px;padding:6px 10px;
+  font:inherit;font-size:11px;font-weight:700;letter-spacing:.06em;
+  display:inline-flex;align-items:center;gap:6px;cursor:pointer;
+  transition:border-color .16s,color .16s,background-color .16s;
+}
+.zen-btn:hover{border-color:var(--accent);color:var(--text)}
+.zen-btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+
+/* Read-Only Event Title Display on Timer View */
+.event-title-wrap{
+  display:flex;justify-content:center;margin:0 auto 22px;max-width:540px;
+}
+.event-title-display{
+  margin:0;width:100%;text-align:center;
+  color:var(--text);
+  font-size:clamp(18px,3.2vw,24px);font-weight:700;letter-spacing:-.02em;
+  line-height:1.25;word-break:break-word;
+}
+
+/* Minimalist Digital Grid */
+.clock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,2vw,16px)}
+.unit{
+  min-width:0;text-align:center;
+  background:var(--panel-elev);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:clamp(16px,3vw,26px) 6px 14px;
+}
+.number{
+  font-variant-numeric:tabular-nums;
+  font-size:clamp(34px,8vw,68px);
+  line-height:1;font-weight:700;letter-spacing:-.05em;
+  color:var(--text);display:block;
+}
+.number.compact-digits{font-size:clamp(26px,6vw,52px)}
+.unit-label{display:block;margin-top:12px;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+
+/* Mechanical Split-Flap Clock Mode */
+.flip-clock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,2vw,18px);align-items:start}
+.flip-group{display:flex;flex-direction:column;align-items:center;min-width:0}
+.flip-pair{display:flex;gap:clamp(4px,0.8vw,8px);width:100%;justify-content:center}
+.flip-digit{
+  position:relative;flex:1;max-width:74px;height:clamp(68px,13vw,112px);
+  perspective:700px;border-radius:10px;
+  border:1px solid var(--line-strong);
+  background:var(--flap-bottom);
+}
+.flip-pair.digits-4 .flip-digit{max-width:56px}
+.flap{
+  position:absolute;left:0;width:100%;height:50%;overflow:hidden;
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  display:flex;justify-content:center;font-variant-numeric:tabular-nums;font-weight:700;
+  color:var(--text);
+}
+.flap span{
+  position:absolute;left:0;width:100%;height:200%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:clamp(30px,6.5vw,56px);line-height:1;letter-spacing:-.04em;
+}
+.flip-pair.digits-4 .flap span{font-size:clamp(22px,4.8vw,42px)}
+.flap-top{
+  top:0;border-radius:9px 9px 0 0;transform-origin:50% 100%;
+  background:var(--flap-top);
+  border-bottom:1px solid var(--line-strong);
+}
+.flap-top span{top:0}
+.flap-bottom{
+  bottom:0;border-radius:0 0 9px 9px;transform-origin:50% 0%;
+  background:var(--flap-bottom);
+}
+.flap-bottom span{bottom:0}
+
+.static-top,.static-bottom{z-index:1}
+.anim-top{z-index:3;transform:rotateX(0deg)}
+.anim-bottom{z-index:4;transform:rotateX(90deg)}
+
+.flip-digit.flipping .anim-top{animation:flipTop .22s ease-in forwards}
+.flip-digit.flipping .anim-bottom{animation:flipBottom .22s .22s ease-out forwards}
+
+@keyframes flipTop{
+  0%{transform:rotateX(0deg)}
+  100%{transform:rotateX(-90deg)}
+}
+@keyframes flipBottom{
+  0%{transform:rotateX(90deg)}
+  100%{transform:rotateX(0deg)}
+}
+.flip-hinge{
+  position:absolute;top:50%;left:0;right:0;height:2px;
+  background:var(--bg);transform:translateY(-50%);z-index:10;pointer-events:none;
+}
+
+/* Visual Progress Bar */
+.progress-wrap{margin-top:22px}
+.progress-meta{
+  display:flex;justify-content:space-between;align-items:center;
+  font-size:11px;color:var(--muted);letter-spacing:.06em;margin-bottom:7px;
+  font-variant-numeric:tabular-nums;
+}
+.progress-meta strong{color:var(--text);font-weight:600}
+.progress-track{
+  width:100%;height:7px;border-radius:999px;
+  background:var(--bg);border:1px solid var(--line);overflow:hidden;
+}
+.progress-fill{
+  height:100%;width:0%;border-radius:999px;
+  background:var(--accent);transition:width .25s linear;
+}
+
+/* Arrived & Alarm Dismiss Banner */
+.arrived{
+  display:none;text-align:center;color:var(--accent);
+  font-size:clamp(16px,2.8vw,21px);font-weight:700;letter-spacing:.04em;margin:22px 0 0;
+}
+.arrived.show{display:block;animation:pop .4s ease}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+.dismiss-wrap{display:none;justify-content:center;margin-top:16px}
+.dismiss-wrap.show{display:flex;animation:pop .3s ease}
+.btn.dismiss{
+  background:var(--accent);border-color:var(--accent);color:var(--accent-fg);
+  padding:13px 26px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;
+  animation:pulseRing 1.4s infinite;
+}
+@keyframes pulseRing{
+  0%{box-shadow:0 0 0 0 var(--line-strong)}
+  70%{box-shadow:0 0 0 12px transparent}
+  100%{box-shadow:0 0 0 0 transparent}
+}
+
+.target{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-top:20px}
+.target strong{color:var(--text);font-weight:600}
+.target-icon{color:var(--accent)}
+
+/* Quick Duration & Preset Chips */
+.quick-presets{
+  display:flex;flex-wrap:wrap;justify-content:center;align-items:center;
+  gap:7px;margin-top:18px;
+}
+.quick-label{
+  font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--muted);margin-right:2px;
+}
+.chip-btn{
+  appearance:none;border:1px solid var(--line);background:var(--panel-elev);
+  color:var(--text);border-radius:999px;padding:6px 12px;
+  font:inherit;font-size:11px;font-weight:600;cursor:pointer;
+  transition:border-color .16s,background-color .16s,color .16s,transform .14s;
+}
+.chip-btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+.chip-btn:active{transform:translateY(0)}
+
+.controls{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:20px}
+.btn{
+  border:1px solid var(--line-strong);border-radius:10px;padding:11px 18px;
+  font-size:12px;font-weight:700;letter-spacing:.04em;
+  color:var(--text);background:var(--panel-elev);
+  cursor:pointer;transition:transform .16s,border-color .16s,background-color .16s,color .16s;
+}
+.btn:hover{transform:translateY(-1px);border-color:var(--accent)}
+.btn:active{transform:translateY(0)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn.test{background:transparent}
+.btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+
+/* Subtle Keyboard Shortcut Hints */
+.shortcut-hints{
+  display:flex;justify-content:center;flex-wrap:wrap;gap:14px;
+  margin-top:18px;font-size:11px;color:var(--muted);
+}
+.shortcut-hints span{display:inline-flex;align-items:center;gap:5px}
+.shortcut-hints kbd{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:10px;font-weight:700;padding:2px 6px;border-radius:5px;
+  background:var(--bg);border:1px solid var(--line-strong);color:var(--text);
+}
+
+/* Focus / Zen Mode */
+body.zen-mode{padding:16px}
+body.zen-mode .top,
+body.zen-mode .hero,
+body.zen-mode .footer,
+body.zen-mode .quick-presets{display:none!important}
+body.zen-mode .app{width:min(980px,100%)}
+body.zen-mode .panel{padding:clamp(26px,5vw,48px)}
+
+/* Settings Tab Panel */
+.settings-panel{display:flex;flex-direction:column;gap:18px}
+.setting-card{
+  display:flex;justify-content:space-between;align-items:center;gap:16px;
+  background:var(--panel-elev);border:1px solid var(--line);border-radius:14px;padding:16px 18px;
+}
+.setting-block-card{
+  background:var(--panel-elev);border:1px solid var(--line);border-radius:14px;padding:18px;
+}
+.setting-title{font-size:13px;font-weight:700;letter-spacing:.02em;margin:0 0 4px}
+.setting-desc{font-size:12px;color:var(--muted);margin:0;line-height:1.45}
+
+/* Accessible Switch Toggle */
+.switch{position:relative;display:inline-block;width:46px;height:26px;flex-shrink:0}
+.switch input{opacity:0;width:0;height:0}
+.slider{
+  position:absolute;cursor:pointer;inset:0;
+  background:var(--bg);border:1px solid var(--line-strong);
+  transition:.2s;border-radius:999px;
+}
+.slider:before{
+  position:absolute;content:"";height:18px;width:18px;left:3px;bottom:3px;
+  background:var(--muted);transition:.2s;border-radius:50%;
+}
+.switch input:checked + .slider{background:var(--accent);border-color:var(--accent)}
+.switch input:checked + .slider:before{transform:translateX(20px);background:var(--accent-fg)}
+
+/* Theme Presets & Color Pickers */
+.theme-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.preset-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.preset-btn{
+  display:inline-flex;align-items:center;gap:8px;
+  border:1px solid var(--line);background:var(--bg);color:var(--text);
+  border-radius:999px;padding:6px 12px;font-size:11px;font-weight:600;cursor:pointer;
+  transition:border-color .16s,transform .16s;
+}
+.preset-btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+.preset-btn.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.swatch-dots{display:inline-flex;align-items:center}
+.swatch-dot{width:11px;height:11px;border-radius:50%;border:1px solid rgba(128,128,128,.45)}
+.swatch-dot + .swatch-dot{margin-left:-3px}
+
+.color-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.color-item{
+  display:flex;flex-direction:column;gap:6px;
+  background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;
+}
+.color-item label{font-size:11px;font-weight:600;color:var(--muted)}
+.color-picker-wrap{display:flex;align-items:center;gap:8px}
+.color-picker-wrap input[type="color"]{
+  appearance:none;-webkit-appearance:none;border:0;padding:0;
+  width:26px;height:26px;border-radius:6px;background:transparent;cursor:pointer;
+}
+.color-picker-wrap input[type="color"]::-webkit-color-swatch-wrapper{padding:0}
+.color-picker-wrap input[type="color"]::-webkit-color-swatch{border:1px solid var(--line-strong);border-radius:6px}
+.color-hex{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--text);text-transform:uppercase}
+
+/* Alarm Sound Controls */
+.alarm-controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+.select-field{
+  flex:1;min-width:180px;background:var(--bg);border:1px solid var(--line-strong);
+  border-radius:10px;color:var(--text);padding:11px 13px;font:inherit;font-size:13px;cursor:pointer;
+}
+.file-upload-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border:1px solid var(--line-strong);border-radius:10px;padding:11px 14px;
+  font-size:12px;font-weight:700;letter-spacing:.03em;color:var(--text);background:var(--bg);
+  cursor:pointer;transition:border-color .16s,transform .16s;
+}
+.file-upload-btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+
+/* Volume Slider & Alarm Sub-options */
+.alarm-subgrid{
+  display:grid;grid-template-columns:1fr;gap:12px;
+  margin-top:14px;padding-top:14px;border-top:1px solid var(--line);
+}
+.volume-row{
+  display:flex;align-items:center;gap:12px;
+  background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 14px;
+}
+.volume-row label{font-size:12px;font-weight:600;color:var(--text);white-space:nowrap}
+.volume-slider{
+  flex:1;accent-color:var(--accent);cursor:pointer;height:5px;
+}
+.volume-val{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:11px;color:var(--muted);min-width:36px;text-align:right;
+}
+.inline-toggle-row{
+  display:flex;justify-content:space-between;align-items:center;gap:14px;
+  background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 14px;
+}
+.inline-toggle-row .toggle-copy{display:flex;flex-direction:column;gap:2px}
+.inline-toggle-row .toggle-label{font-size:12px;font-weight:600;color:var(--text)}
+.inline-toggle-row .toggle-sub{font-size:11px;color:var(--muted)}
+
+.custom-audio-meta{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin-top:10px;padding:9px 12px;border-radius:10px;
+  background:var(--bg);border:1px solid var(--line);font-size:12px;color:var(--muted);
+}
+.custom-audio-meta strong{color:var(--text);font-weight:600;word-break:break-all}
+.clear-audio-btn{
+  border:0;background:transparent;color:var(--danger);font:inherit;font-size:11px;
+  font-weight:700;cursor:pointer;padding:4px 8px;border-radius:6px;
+}
+.clear-audio-btn:hover{text-decoration:underline}
+
+.settings-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.settings-head h2{font-size:13px;margin:0;font-weight:700;letter-spacing:.02em;color:var(--text)}
+.timezone{font-size:11px;color:var(--muted)}
+.field-stack{display:flex;flex-direction:column;gap:10px}
+.field-row{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+.field{
+  flex:1;min-width:200px;background:var(--bg);border:1px solid var(--line-strong);
+  border-radius:10px;color:var(--text);padding:11px 13px;font:inherit;font-size:13px;
+}
+.settings-presets{
+  display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:12px;
+}
+.hint{font-size:11px;color:var(--muted);margin:10px 2px 0;line-height:1.5}
+.message{min-height:18px;margin-top:8px;font-size:12px;color:var(--danger)}
+
+.hidden{display:none!important}
+.footer{text-align:center;color:var(--muted);font-size:10px;letter-spacing:.16em;margin-top:20px}
+
+@media(max-width:640px){
+  .color-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){
+  body{padding:20px 12px}
+  .top{margin-bottom:20px}
+  .live{font-size:10px}
+  .panel{border-radius:16px}
+  .panel-top{flex-direction:column;gap:8px}
+  .zen-btn{position:static;transform:none}
+  .clock{gap:7px}
+  .unit{border-radius:10px;padding:16px 3px 12px}
+  .number{font-size:clamp(28px,9vw,46px)}
+  .number.compact-digits{font-size:clamp(22px,7vw,36px)}
+  .unit-label{font-size:8px;letter-spacing:.14em;margin-top:9px}
+  .flip-digit{height:clamp(54px,15vw,76px);border-radius:8px}
+  .flap span{font-size:clamp(24px,6.8vw,38px)}
+  .flip-pair.digits-4 .flap span{font-size:clamp(18px,5vw,28px)}
+  .flap-top{border-radius:7px 7px 0 0}
+  .flap-bottom{border-radius:0 0 7px 7px}
+  .field-row{flex-direction:column}
+  .field-row .btn{width:100%}
+  .settings-head{align-items:flex-start;flex-direction:column;gap:5px}
+  .shortcut-hints{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*:before,*:after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="top">
+    <div class="brand"><span class="brand-mark">◷</span><span>EXACT TIME</span></div>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button class="tab-btn" id="tabTimer" role="tab" type="button" aria-selected="true" aria-controls="panelTimer">Timer</button>
+      <button class="tab-btn" id="tabSettings" role="tab" type="button" aria-selected="false" aria-controls="panelSettings">Settings</button>
+    </nav>
+    <div class="live"><span class="dot"></span> PRECISION COUNTDOWN</div>
+  </header>
+
+  <section class="hero">
+    <h1>Every second, accounted for.</h1>
+    <p>Set your moment. Watch the time unfold.</p>
+  </section>
+
+  <!-- TIMER TAB -->
+  <section class="panel" id="panelTimer" role="tabpanel" aria-labelledby="tabTimer">
+    <div class="panel-top">
+      <div class="status" id="status">READY WHEN YOU ARE</div>
+      <button class="zen-btn" id="zenBtn" type="button" aria-pressed="false" title="Toggle Fullscreen Focus Mode (F)">
+        <span id="zenIcon">⛶</span>
+        <span id="zenLabel">Focus</span>
+      </button>
+    </div>
+
+    <!-- Read-Only Event Title Display (Editable in Settings) -->
+    <div class="event-title-wrap hidden" id="timerTitleWrap">
+      <h2 class="event-title-display" id="timerTitleDisplay"></h2>
+    </div>
+
+    <!-- Sleek Digital Display -->
+    <div class="clock" id="digitalClock" aria-live="off">
+      <div class="unit"><span class="number" id="days">00</span><span class="unit-label">Days</span></div>
+      <div class="unit"><span class="number" id="hours">00</span><span class="unit-label">Hours</span></div>
+      <div class="unit"><span class="number" id="minutes">00</span><span class="unit-label">Minutes</span></div>
+      <div class="unit"><span class="number" id="seconds">00</span><span class="unit-label">Seconds</span></div>
+    </div>
+
+    <!-- Mechanical Split-Flap Clock Display -->
+    <div class="flip-clock hidden" id="flipClock" aria-live="off">
+      <div class="flip-group">
+        <div class="flip-pair" id="flipDays"></div>
+        <span class="unit-label">Days</span>
+      </div>
+      <div class="flip-group">
+        <div class="flip-pair" id="flipHours"></div>
+        <span class="unit-label">Hours</span>
+      </div>
+      <div class="flip-group">
+        <div class="flip-pair" id="flipMinutes"></div>
+        <span class="unit-label">Minutes</span>
+      </div>
+      <div class="flip-group">
+        <div class="flip-pair" id="flipSeconds"></div>
+        <span class="unit-label">Seconds</span>
+      </div>
+    </div>
+
+    <!-- Visual Progress Bar & Percentage -->
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-meta">
+        <span id="progressElapsedLabel">0% elapsed</span>
+        <strong id="progressRemainingLabel">100% remaining</strong>
+      </div>
+      <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+
+    <div class="arrived" id="arrived" role="status">✦ Your target time has arrived ✦</div>
+
+    <div class="dismiss-wrap" id="dismissWrap">
+      <button class="btn dismiss" id="dismissAlarmBtn" type="button">✕ &nbsp;Dismiss Alarm</button>
+    </div>
+
+    <div class="target">
+      <span class="target-icon">◆</span>
+      <span>YOUR TARGET</span>
+      <strong id="targetDisplay">Choose a date and time or quick preset</strong>
+    </div>
+
+    <!-- One-Click Quick Duration & Milestone Chips -->
+    <div class="quick-presets" aria-label="Quick countdown presets">
+      <span class="quick-label">Quick:</span>
+      <button class="chip-btn" type="button" data-quick-ms="300000">+5m</button>
+      <button class="chip-btn" type="button" data-quick-ms="900000">+15m</button>
+      <button class="chip-btn" type="button" data-quick-ms="1500000" data-quick-title="Pomodoro Focus">+25m Pomodoro</button>
+      <button class="chip-btn" type="button" data-quick-ms="3600000">+1h</button>
+      <button class="chip-btn" type="button" data-quick-ms="86400000">+24h</button>
+      <button class="chip-btn" type="button" data-quick-special="newyear" data-quick-title="New Year">New Year</button>
+    </div>
+
+    <div class="controls">
+      <button class="btn primary" id="startBtn" type="button">▶ &nbsp;Start</button>
+      <button class="btn" id="pauseBtn" type="button" disabled>Ⅱ &nbsp;Pause</button>
+      <button class="btn" id="resetBtn" type="button">↺ &nbsp;Reset</button>
+    </div>
+
+    <div class="shortcut-hints" aria-hidden="true">
+      <span><kbd>Space</kbd> Start / Pause</span>
+      <span><kbd>R</kbd> Reset</span>
+      <span><kbd>F</kbd> Focus Mode</span>
+      <span><kbd>M</kbd> Flip Clock</span>
+    </div>
+  </section>
+
+  <!-- SETTINGS TAB -->
+  <section class="panel settings-panel hidden" id="panelSettings" role="tabpanel" aria-labelledby="tabSettings">
+    <!-- 1. Set Event Name & Target Date/Time -->
+    <div class="setting-block-card">
+      <div class="settings-head">
+        <h2>Set your exact moment</h2>
+        <span class="timezone" id="timezone"></span>
+      </div>
+      <div class="field-stack">
+        <input class="field" id="settingsTitleInput" type="text" maxlength="60" placeholder="Event name (e.g., Exam Day, Launch, Summer Break)" aria-label="Event name">
+        <div class="field-row">
+          <input class="field" id="targetInput" type="datetime-local" step="1" aria-label="Target date and time">
+          <button class="btn" id="setBtn" type="button">Save target</button>
+          <button class="btn primary" id="setAndStartBtn" type="button">Save &amp; Start</button>
+        </div>
+      </div>
+
+      <div class="settings-presets" aria-label="Quick presets in settings">
+        <span class="quick-label">Quick start:</span>
+        <button class="chip-btn" type="button" data-quick-ms="300000">+5m</button>
+        <button class="chip-btn" type="button" data-quick-ms="900000">+15m</button>
+        <button class="chip-btn" type="button" data-quick-ms="1500000" data-quick-title="Pomodoro Focus">+25m Pomodoro</button>
+        <button class="chip-btn" type="button" data-quick-ms="3600000">+1h</button>
+        <button class="chip-btn" type="button" data-quick-ms="86400000">+24h</button>
+        <button class="chip-btn" type="button" data-quick-special="newyear" data-quick-title="New Year">New Year</button>
+      </div>
+
+      <p class="hint">Uses your device’s local time. Saved automatically on this device.</p>
+      <div class="message" id="message" role="alert"></div>
+    </div>
+
+    <!-- 2. Flip Clock Mode -->
+    <div class="setting-card">
+      <div>
+        <h2 class="setting-title">Flip Clock Mode</h2>
+        <p class="setting-desc">Switch between minimalist digital numbers and a 3D mechanical split-flap clock.</p>
+      </div>
+      <label class="switch" aria-label="Flip Clock Mode">
+        <input type="checkbox" id="flipModeToggle">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <!-- 3. Alarm Sound & Notification Customization -->
+    <div class="setting-block-card">
+      <div>
+        <h2 class="setting-title">Alarm &amp; Notifications</h2>
+        <p class="setting-desc">Choose a built-in tone, upload your own audio (.mp3, .wav, .ogg), and configure alerts.</p>
+      </div>
+      <div class="alarm-controls">
+        <select class="select-field" id="alarmPresetSelect" aria-label="Alarm sound preset">
+          <option value="chime">Classic Chime</option>
+          <option value="bell">Soft Bell</option>
+          <option value="beep">Digital Beep</option>
+          <option value="radar">Radar Pulse</option>
+          <option value="silent">Silent (Visual Only)</option>
+          <option value="custom" id="customOption" disabled>Custom Uploaded Audio</option>
+        </select>
+
+        <label class="file-upload-btn" for="customAudioInput">
+          <span>↑ Upload Audio</span>
+          <input type="file" id="customAudioInput" accept="audio/mp3,audio/mpeg,audio/wav,audio/ogg,audio/*" class="hidden">
+        </label>
+
+        <button class="btn test" id="testBtn" type="button">♫ &nbsp;Test Alarm</button>
+      </div>
+
+      <div class="custom-audio-meta hidden" id="customAudioMeta">
+        <span>Loaded: <strong id="customAudioName">custom.mp3</strong></span>
+        <button class="clear-audio-btn" id="clearAudioBtn" type="button">Remove</button>
+      </div>
+
+      <div class="alarm-subgrid">
+        <div class="volume-row">
+          <label for="volumeSlider">Alarm Volume</label>
+          <input class="volume-slider" id="volumeSlider" type="range" min="0" max="100" step="1" value="80">
+          <span class="volume-val" id="volumeVal">80%</span>
+        </div>
+
+        <div class="inline-toggle-row">
+          <div class="toggle-copy">
+            <span class="toggle-label">Loop Alarm Until Dismissed</span>
+            <span class="toggle-sub">Repeats the alarm tone continuously until you click Dismiss Alarm.</span>
+          </div>
+          <label class="switch" aria-label="Loop Alarm Until Dismissed">
+            <input type="checkbox" id="loopAlarmToggle">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="inline-toggle-row">
+          <div class="toggle-copy">
+            <span class="toggle-label">Browser Desktop Notifications</span>
+            <span class="toggle-sub" id="notifStatusDesc">Alert you via system notification even when this tab is in the background.</span>
+          </div>
+          <label class="switch" aria-label="Browser Desktop Notifications">
+            <input type="checkbox" id="notifToggle">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="message" id="audioMessage" role="status"></div>
+    </div>
+
+    <!-- 4. Color & Theme Customization -->
+    <div class="setting-block-card">
+      <div class="theme-header">
+        <div>
+          <h2 class="setting-title">Color &amp; Theme</h2>
+          <p class="setting-desc">Start with monochrome black &amp; white or customize every surface.</p>
+        </div>
+        <button class="btn" id="resetColorsBtn" type="button" style="padding:7px 12px;font-size:11px">Reset B&amp;W</button>
+      </div>
+
+      <div class="preset-row" id="presetRow" role="group" aria-label="Color presets">
+        <button class="preset-btn" type="button" data-preset="noir">
+          <span class="swatch-dots">
+            <span class="swatch-dot" style="background:#000000"></span>
+            <span class="swatch-dot" style="background:#ffffff"></span>
+          </span>
+          Noir (B&amp;W)
+        </button>
+        <button class="preset-btn" type="button" data-preset="paper">
+          <span class="swatch-dots">
+            <span class="swatch-dot" style="background:#ffffff"></span>
+            <span class="swatch-dot" style="background:#000000"></span>
+          </span>
+          Paper (W&amp;B)
+        </button>
+        <button class="preset-btn" type="button" data-preset="terminal">
+          <span class="swatch-dots">
+            <span class="swatch-dot" style="background:#050805"></span>
+            <span class="swatch-dot" style="background:#4ade80"></span>
+          </span>
+          Terminal
+        </button>
+        <button class="preset-btn" type="button" data-preset="amber">
+          <span class="swatch-dots">
+            <span class="swatch-dot" style="background:#0a0805"></span>
+            <span class="swatch-dot" style="background:#fbbf24"></span>
+          </span>
+          Amber
+        </button>
+        <button class="preset-btn" type="button" data-preset="slate">
+          <span class="swatch-dots">
+            <span class="swatch-dot" style="background:#0f172a"></span>
+            <span class="swatch-dot" style="background:#38bdf8"></span>
+          </span>
+          Slate
+        </button>
+      </div>
+
+      <div class="color-grid">
+        <div class="color-item">
+          <label for="colorBg">Background</label>
+          <div class="color-picker-wrap">
+            <input type="color" id="colorBg" value="#000000">
+            <span class="color-hex" id="hexBg">#000000</span>
+          </div>
+        </div>
+        <div class="color-item">
+          <label for="colorPanel">Surface</label>
+          <div class="color-picker-wrap">
+            <input type="color" id="colorPanel" value="#0d0d0d">
+            <span class="color-hex" id="hexPanel">#0D0D0D</span>
+          </div>
+        </div>
+        <div class="color-item">
+          <label for="colorText">Text</label>
+          <div class="color-picker-wrap">
+            <input type="color" id="colorText" value="#ffffff">
+            <span class="color-hex" id="hexText">#FFFFFF</span>
+          </div>
+        </div>
+        <div class="color-item">
+          <label for="colorAccent">Accent</label>
+          <div class="color-picker-wrap">
+            <input type="color" id="colorAccent" value="#ffffff">
+            <span class="color-hex" id="hexAccent">#FFFFFF</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">TIME IS RELATIVE. YOUR COUNTDOWN IS NOT.</footer>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const KEY = "exactTimeCountdown.v5";
+  const DEFAULT_DOC_TITLE = "Exact Time — Countdown Timer";
+  const $ = id => document.getElementById(id);
+
+  const PRESETS = {
+    noir:     { bg: "#000000", panel: "#0d0d0d", text: "#ffffff", accent: "#ffffff" },
+    paper:    { bg: "#ffffff", panel: "#f4f4f5", text: "#09090b", accent: "#09090b" },
+    terminal: { bg: "#050805", panel: "#0c140c", text: "#e2fbe8", accent: "#4ade80" },
+    amber:    { bg: "#0a0805", panel: "#16120c", text: "#fef3c7", accent: "#fbbf24" },
+    slate:    { bg: "#0f172a", panel: "#1e293b", text: "#f8fafc", accent: "#38bdf8" }
+  };
+
+  const els = {
+    metaThemeColor: $("metaThemeColor"),
+    tabTimer: $("tabTimer"),
+    tabSettings: $("tabSettings"),
+    panelTimer: $("panelTimer"),
+    panelSettings: $("panelSettings"),
+    zenBtn: $("zenBtn"),
+    zenIcon: $("zenIcon"),
+    zenLabel: $("zenLabel"),
+    timerTitleWrap: $("timerTitleWrap"),
+    timerTitleDisplay: $("timerTitleDisplay"),
+    settingsTitleInput: $("settingsTitleInput"),
+    digitalClock: $("digitalClock"),
+    flipClock: $("flipClock"),
+    flipDaysPair: $("flipDays"),
+    flipModeToggle: $("flipModeToggle"),
+    progressElapsedLabel: $("progressElapsedLabel"),
+    progressRemainingLabel: $("progressRemainingLabel"),
+    progressTrack: $("progressTrack"),
+    progressFill: $("progressFill"),
+    dismissWrap: $("dismissWrap"),
+    dismissAlarmBtn: $("dismissAlarmBtn"),
+    alarmPresetSelect: $("alarmPresetSelect"),
+    customOption: $("customOption"),
+    customAudioInput: $("customAudioInput"),
+    customAudioMeta: $("customAudioMeta"),
+    customAudioName: $("customAudioName"),
+    clearAudioBtn: $("clearAudioBtn"),
+    volumeSlider: $("volumeSlider"),
+    volumeVal: $("volumeVal"),
+    loopAlarmToggle: $("loopAlarmToggle"),
+    notifToggle: $("notifToggle"),
+    notifStatusDesc: $("notifStatusDesc"),
+    audioMessage: $("audioMessage"),
+    resetColorsBtn: $("resetColorsBtn"),
+    presetRow: $("presetRow"),
+    colorBg: $("colorBg"),
+    colorPanel: $("colorPanel"),
+    colorText: $("colorText"),
+    colorAccent: $("colorAccent"),
+    hexBg: $("hexBg"),
+    hexPanel: $("hexPanel"),
+    hexText: $("hexText"),
+    hexAccent: $("hexAccent"),
+    days: $("days"),
+    hours: $("hours"),
+    minutes: $("minutes"),
+    seconds: $("seconds"),
+    status: $("status"),
+    arrived: $("arrived"),
+    targetDisplay: $("targetDisplay"),
+    input: $("targetInput"),
+    message: $("message"),
+    start: $("startBtn"),
+    pause: $("pauseBtn"),
+    reset: $("resetBtn"),
+    set: $("setBtn"),
+    setAndStart: $("setAndStartBtn"),
+    test: $("testBtn"),
+    timezone: $("timezone")
+  };
+
+  let state = {
+    title: "",
+    target: null,
+    totalDuration: null,
+    running: false,
+    pausedRemaining: null,
+    alarmPlayed: false,
+    alarmRinging: false,
+    flipMode: false,
+    zenMode: false,
+    activeTab: "timer",
+    colors: { ...PRESETS.noir },
+    alarmSound: "chime",
+    alarmVolume: 80,
+    loopAlarm: false,
+    notificationsEnabled: false,
+    customAudioData: null,
+    customAudioName: ""
+  };
+
+  let interval = null;
+  let audioContext = null;
+  let activeCustomAudio = null;
+  let alarmLoopTimer = null;
+  let currentDayDigitCount = 2;
+
+  /* Color Utility Helpers */
+  function hexToRgb(hex) {
+    const clean = String(hex || "").replace("#", "");
+    if (clean.length !== 6) return { r: 0, g: 0, b: 0 };
+    const num = parseInt(clean, 16);
+    return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+  }
+
+  function luminance({ r, g, b }) {
+    const channel = v => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  }
+
+  function shiftHex(hex, amount) {
+    const { r, g, b } = hexToRgb(hex);
+    const clamp = v => Math.max(0, Math.min(255, Math.round(v + amount)));
+    return "#" + [clamp(r), clamp(g), clamp(b)].map(v => v.toString(16).padStart(2, "0")).join("");
+  }
+
+  function applyTheme(colors) {
+    const c = { ...PRESETS.noir, ...colors };
+    state.colors = c;
+
+    const bgLum = luminance(hexToRgb(c.bg));
+    const isLightBg = bgLum > 0.45;
+    const accentLum = luminance(hexToRgb(c.accent));
+    const accentFg = accentLum > 0.45 ? "#000000" : "#ffffff";
+
+    const textRgb = hexToRgb(c.text);
+    const panelElev = isLightBg ? shiftHex(c.panel, -10) : shiftHex(c.panel, 11);
+    const flapTop = isLightBg ? shiftHex(c.panel, -6) : shiftHex(c.panel, 16);
+    const flapBottom = isLightBg ? shiftHex(c.panel, -15) : shiftHex(c.panel, 6);
+
+    const root = document.documentElement;
+    root.style.colorScheme = isLightBg ? "light" : "dark";
+    root.style.setProperty("--bg", c.bg);
+    root.style.setProperty("--panel", c.panel);
+    root.style.setProperty("--panel-elev", panelElev);
+    root.style.setProperty("--flap-top", flapTop);
+    root.style.setProperty("--flap-bottom", flapBottom);
+    root.style.setProperty("--text", c.text);
+    root.style.setProperty("--accent", c.accent);
+    root.style.setProperty("--accent-fg", accentFg);
+    root.style.setProperty("--muted", `rgba(${textRgb.r}, ${textRgb.g}, ${textRgb.b}, 0.56)`);
+    root.style.setProperty("--line", `rgba(${textRgb.r}, ${textRgb.g}, ${textRgb.b}, 0.14)`);
+    root.style.setProperty("--line-strong", `rgba(${textRgb.r}, ${textRgb.g}, ${textRgb.b}, 0.28)`);
+
+    if (els.metaThemeColor) els.metaThemeColor.setAttribute("content", c.bg);
+
+    els.colorBg.value = c.bg;
+    els.colorPanel.value = c.panel;
+    els.colorText.value = c.text;
+    els.colorAccent.value = c.accent;
+
+    els.hexBg.textContent = c.bg.toUpperCase();
+    els.hexPanel.textContent = c.panel.toUpperCase();
+    els.hexText.textContent = c.text.toUpperCase();
+    els.hexAccent.textContent = c.accent.toUpperCase();
+
+    els.presetRow.querySelectorAll(".preset-btn").forEach(btn => {
+      const p = PRESETS[btn.dataset.preset];
+      const matches = p &&
+        p.bg.toLowerCase() === c.bg.toLowerCase() &&
+        p.panel.toLowerCase() === c.panel.toLowerCase() &&
+        p.text.toLowerCase() === c.text.toLowerCase() &&
+        p.accent.toLowerCase() === c.accent.toLowerCase();
+      btn.classList.toggle("active", Boolean(matches));
+    });
+  }
+
+  /**
+   * Mechanical Split-Flap Digit with top/bottom halves and hinge flip animation
+   */
+  class SplitFlapDigit {
+    constructor(parentEl, initialChar = "0") {
+      this.current = String(initialChar);
+      this.cleanupTimer = null;
+      this.el = document.createElement("div");
+      this.el.className = "flip-digit";
+      this.el.innerHTML = `
+        <div class="flip-hinge"></div>
+        <div class="flap flap-top static-top"><span>${this.current}</span></div>
+        <div class="flap flap-bottom static-bottom"><span>${this.current}</span></div>
+        <div class="flap flap-top anim-top"><span>${this.current}</span></div>
+        <div class="flap flap-bottom anim-bottom"><span>${this.current}</span></div>
+      `;
+      parentEl.appendChild(this.el);
+
+      this.staticTopSpan = this.el.querySelector(".static-top span");
+      this.staticBottomSpan = this.el.querySelector(".static-bottom span");
+      this.animTopSpan = this.el.querySelector(".anim-top span");
+      this.animBottomSpan = this.el.querySelector(".anim-bottom span");
+    }
+
+    setChar(nextChar, animate = true) {
+      const next = String(nextChar);
+      if (next === this.current) return;
+
+      if (!animate || !state.flipMode || document.hidden) {
+        this.current = next;
+        this.staticTopSpan.textContent = next;
+        this.staticBottomSpan.textContent = next;
+        this.animTopSpan.textContent = next;
+        this.animBottomSpan.textContent = next;
+        this.el.classList.remove("flipping");
+        return;
+      }
+
+      this.staticTopSpan.textContent = next;
+      this.staticBottomSpan.textContent = this.current;
+      this.animTopSpan.textContent = this.current;
+      this.animBottomSpan.textContent = next;
+
+      this.el.classList.remove("flipping");
+      void this.el.offsetWidth;
+      this.el.classList.add("flipping");
+
+      this.current = next;
+
+      clearTimeout(this.cleanupTimer);
+      this.cleanupTimer = setTimeout(() => {
+        this.staticBottomSpan.textContent = next;
+        this.animTopSpan.textContent = next;
+        this.el.classList.remove("flipping");
+      }, 450);
+    }
+  }
+
+  function createFlapGroup(containerId, count) {
+    const container = $(containerId);
+    container.innerHTML = "";
+    return Array.from({ length: count }, () => new SplitFlapDigit(container, "0"));
+  }
+
+  const flapDigits = {
+    days: createFlapGroup("flipDays", 2),
+    hours: createFlapGroup("flipHours", 2),
+    minutes: createFlapGroup("flipMinutes", 2),
+    seconds: createFlapGroup("flipSeconds", 2)
+  };
+
+  function ensureDayDigitCount(neededCount) {
+    const normalized = Math.max(2, neededCount);
+    if (normalized === currentDayDigitCount) return;
+    currentDayDigitCount = normalized;
+    els.flipDaysPair.classList.toggle("digits-4", normalized >= 4);
+    els.days.classList.toggle("compact-digits", normalized >= 4);
+    flapDigits.days = createFlapGroup("flipDays", normalized);
+  }
+
+  function updateFlipDigits(dStr, hStr, mStr, sStr, animate) {
+    ensureDayDigitCount(dStr.length);
+    dStr.split("").forEach((ch, idx) => flapDigits.days[idx]?.setChar(ch, animate));
+    hStr.split("").forEach((ch, idx) => flapDigits.hours[idx]?.setChar(ch, animate));
+    mStr.split("").forEach((ch, idx) => flapDigits.minutes[idx]?.setChar(ch, animate));
+    sStr.split("").forEach((ch, idx) => flapDigits.seconds[idx]?.setChar(ch, animate));
+  }
+
+  const pad = (n, width = 2) => String(n).padStart(width, "0");
+
+  function toLocalInput(ms) {
+    const d = new Date(ms);
+    const local = new Date(ms - d.getTimezoneOffset() * 60000);
+    return local.toISOString().slice(0, 19);
+  }
+
+  function formatTarget(ms) {
+    return new Intl.DateTimeFormat(undefined, {
+      weekday: "short", year: "numeric", month: "long", day: "numeric",
+      hour: "numeric", minute: "2-digit", second: "2-digit"
+    }).format(new Date(ms));
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        title: state.title,
+        target: state.target,
+        totalDuration: state.totalDuration,
+        running: state.running,
+        pausedRemaining: state.pausedRemaining,
+        alarmPlayed: state.alarmPlayed,
+        flipMode: state.flipMode,
+        colors: state.colors,
+        alarmSound: state.alarmSound,
+        alarmVolume: state.alarmVolume,
+        loopAlarm: state.loopAlarm,
+        notificationsEnabled: state.notificationsEnabled,
+        customAudioData: state.customAudioData,
+        customAudioName: state.customAudioName
+      }));
+    } catch (e) {
+      console.warn("Could not save timer state:", e);
+    }
+  }
+
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+      if (!saved || typeof saved !== "object") return;
+      if (typeof saved.title === "string") state.title = saved.title;
+      if (Number.isFinite(saved.target)) {
+        state.target = saved.target;
+        state.totalDuration = Number.isFinite(saved.totalDuration) && saved.totalDuration > 0
+          ? saved.totalDuration
+          : Math.max(1000, saved.target - Date.now());
+        state.running = !!saved.running;
+        state.pausedRemaining = Number.isFinite(saved.pausedRemaining) ? saved.pausedRemaining : null;
+        state.alarmPlayed = !!saved.alarmPlayed;
+      }
+      if (typeof saved.flipMode === "boolean") state.flipMode = saved.flipMode;
+      if (saved.colors && typeof saved.colors === "object") {
+        state.colors = { ...PRESETS.noir, ...saved.colors };
+      }
+      if (typeof saved.alarmSound === "string") state.alarmSound = saved.alarmSound;
+      if (Number.isFinite(saved.alarmVolume)) {
+        state.alarmVolume = Math.max(0, Math.min(100, saved.alarmVolume));
+      }
+      if (typeof saved.loopAlarm === "boolean") state.loopAlarm = saved.loopAlarm;
+      if (typeof saved.notificationsEnabled === "boolean") {
+        state.notificationsEnabled = saved.notificationsEnabled;
+      }
+      if (typeof saved.customAudioData === "string" && saved.customAudioData.startsWith("data:audio")) {
+        state.customAudioData = saved.customAudioData;
+        state.customAudioName = saved.customAudioName || "custom-audio";
+      }
+    } catch (e) {
+      console.warn("Could not restore timer state:", e);
+    }
+  }
+
+  /* Event Title & Browser Tab Title Sync */
+  function syncTitleInputs() {
+    const cleanName = state.title.trim();
+    els.timerTitleDisplay.textContent = cleanName;
+    els.timerTitleWrap.classList.toggle("hidden", !cleanName);
+    if (els.settingsTitleInput.value !== state.title) {
+      els.settingsTitleInput.value = state.title;
+    }
+  }
+
+  function setEventTitle(newTitle) {
+    state.title = String(newTitle || "").slice(0, 60);
+    syncTitleInputs();
+    updateDocumentTitle();
+    save();
+  }
+
+  function updateDocumentTitle(remainingMs = null) {
+    const cleanName = state.title.trim();
+    if (state.target === null) {
+      document.title = cleanName ? `${cleanName} — Exact Time` : DEFAULT_DOC_TITLE;
+      return;
+    }
+
+    const rem = remainingMs !== null
+      ? Math.max(0, remainingMs)
+      : (state.running
+          ? Math.max(0, state.target - Date.now())
+          : (state.pausedRemaining !== null ? Math.max(0, state.pausedRemaining) : Math.max(0, state.target - Date.now())));
+
+    if (rem <= 0 && (state.alarmPlayed || state.running)) {
+      document.title = cleanName ? `✦ Time's Up! — ${cleanName}` : "✦ Time's Up! — Exact Time";
+      return;
+    }
+
+    const totalSeconds = Math.ceil(rem / 1000);
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+
+    const timeSnippet = days > 0
+      ? `${days}d ${pad(hours)}h ${pad(minutes)}m`
+      : `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+
+    document.title = cleanName
+      ? `${timeSnippet} — ${cleanName}`
+      : `${timeSnippet} — Exact Time`;
+  }
+
+  /* Visual Progress Bar */
+  function updateProgress(remainingMs) {
+    if (state.target === null || !state.totalDuration || state.totalDuration <= 0) {
+      els.progressElapsedLabel.textContent = "0% elapsed";
+      els.progressRemainingLabel.textContent = "100% remaining";
+      els.progressFill.style.width = "0%";
+      els.progressTrack.setAttribute("aria-valuenow", "0");
+      return;
+    }
+    const clampedRem = Math.max(0, Math.min(state.totalDuration, remainingMs));
+    const elapsedRatio = 1 - (clampedRem / state.totalDuration);
+    const elapsedPct = Math.max(0, Math.min(100, elapsedRatio * 100));
+    const remainingPct = Math.max(0, Math.min(100, 100 - elapsedPct));
+
+    els.progressElapsedLabel.textContent = `${elapsedPct.toFixed(elapsedPct > 0 && elapsedPct < 100 ? 1 : 0)}% elapsed`;
+    els.progressRemainingLabel.textContent = `${remainingPct.toFixed(remainingPct > 0 && remainingPct < 100 ? 1 : 0)}% remaining`;
+    els.progressFill.style.width = `${elapsedPct}%`;
+    els.progressTrack.setAttribute("aria-valuenow", String(Math.round(elapsedPct)));
+  }
+
+  /* Alarm & Notification Engine */
+  function syncAlarmUI() {
+    const hasCustom = Boolean(state.customAudioData);
+    els.customOption.disabled = !hasCustom;
+    els.customOption.textContent = hasCustom
+      ? `Custom: ${state.customAudioName}`
+      : "Custom Uploaded Audio";
+
+    if (state.alarmSound === "custom" && !hasCustom) {
+      state.alarmSound = "chime";
+    }
+    els.alarmPresetSelect.value = state.alarmSound;
+    els.volumeSlider.value = String(state.alarmVolume);
+    els.volumeVal.textContent = `${state.alarmVolume}%`;
+    els.loopAlarmToggle.checked = state.loopAlarm;
+
+    if (hasCustom) {
+      els.customAudioName.textContent = state.customAudioName;
+      els.customAudioMeta.classList.remove("hidden");
+    } else {
+      els.customAudioMeta.classList.add("hidden");
+    }
+
+    syncNotificationUI();
+  }
+
+  function syncNotificationUI() {
+    if (!("Notification" in window)) {
+      els.notifToggle.checked = false;
+      els.notifToggle.disabled = true;
+      els.notifStatusDesc.textContent = "Desktop notifications are not supported by this browser.";
+      return;
+    }
+    if (Notification.permission === "denied") {
+      state.notificationsEnabled = false;
+      els.notifToggle.checked = false;
+      els.notifStatusDesc.textContent = "Notifications blocked in browser site settings.";
+      return;
+    }
+    els.notifToggle.checked = state.notificationsEnabled && Notification.permission === "granted";
+    els.notifStatusDesc.textContent = els.notifToggle.checked
+      ? "Enabled — you will receive a system alert when the countdown finishes."
+      : "Alert you via system notification even when this tab is in the background.";
+  }
+
+  function triggerDesktopNotification() {
+    if (!state.notificationsEnabled || !("Notification" in window)) return;
+    if (Notification.permission !== "granted") return;
+    try {
+      const heading = state.title.trim() ? `${state.title.trim()} — Time's Up!` : "Exact Time — Target Reached";
+      const notif = new Notification(heading, {
+        body: state.target ? `Target reached (${formatTarget(state.target)})` : "Your countdown has finished.",
+        tag: "exact-time-countdown"
+      });
+      notif.onclick = () => {
+        window.focus();
+        dismissAlarm();
+        notif.close();
+      };
+    } catch (e) {
+      console.warn("Notification failed:", e);
+    }
+  }
+
+  function setAudioMessage(text, isError = false) {
+    els.audioMessage.textContent = text;
+    els.audioMessage.style.color = isError ? "var(--danger)" : "var(--muted)";
+  }
+
+  function stopActiveAudio() {
+    if (alarmLoopTimer !== null) {
+      clearInterval(alarmLoopTimer);
+      alarmLoopTimer = null;
+    }
+    if (activeCustomAudio) {
+      activeCustomAudio.pause();
+      activeCustomAudio.currentTime = 0;
+      activeCustomAudio.loop = false;
+      activeCustomAudio = null;
+    }
+  }
+
+  function dismissAlarm() {
+    stopActiveAudio();
+    state.alarmRinging = false;
+    els.dismissWrap.classList.remove("show");
+  }
+
+  function playSingleAlarmBurst(loopCustom = false) {
+    const mode = state.alarmSound;
+    const vol = Math.max(0, Math.min(1, state.alarmVolume / 100));
+    if (mode === "silent" || vol <= 0) return;
+
+    if (mode === "custom" && state.customAudioData) {
+      try {
+        if (activeCustomAudio) {
+          activeCustomAudio.pause();
+          activeCustomAudio.currentTime = 0;
+        }
+        activeCustomAudio = new Audio(state.customAudioData);
+        activeCustomAudio.volume = vol;
+        activeCustomAudio.loop = loopCustom;
+        activeCustomAudio.play().catch(err => {
+          console.warn("Custom audio playback blocked:", err);
+        });
+        return;
+      } catch (e) {
+        console.warn("Failed to play custom audio:", e);
+      }
+    }
+
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      audioContext = audioContext || new AudioCtx();
+      if (audioContext.state === "suspended") audioContext.resume();
+      const now = audioContext.currentTime;
+
+      const playTone = (freq, startOffset, duration, type = "sine", baseGain = 0.25) => {
+        const scaledGain = Math.max(0.0002, baseGain * vol);
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now + startOffset);
+        gain.gain.setValueAtTime(0.0001, now + startOffset);
+        gain.gain.exponentialRampToValueAtTime(scaledGain, now + startOffset + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
+        osc.connect(gain);
+        gain.connect(audioContext.destination);
+        osc.start(now + startOffset);
+        osc.stop(now + startOffset + duration + 0.03);
+      };
+
+      if (mode === "bell") {
+        playTone(523.25, 0, 1.1, "sine", 0.28);
+        playTone(1046.5, 0, 0.85, "sine", 0.12);
+        playTone(1567.98, 0.02, 0.6, "sine", 0.06);
+      } else if (mode === "beep") {
+        [0, 0.16, 0.32, 0.48].forEach(offset => {
+          playTone(1000, offset, 0.11, "square", 0.15);
+        });
+      } else if (mode === "radar") {
+        [0, 0.42].forEach(offset => {
+          playTone(740, offset, 0.18, "triangle", 0.28);
+          playTone(987.77, offset + 0.16, 0.22, "triangle", 0.28);
+        });
+      } else {
+        [0, 0.28, 0.56].forEach((offset, i) => {
+          playTone(i === 1 ? 880 : 660, offset, 0.24, "sine", 0.26);
+        });
+      }
+    } catch (e) {
+      console.warn("Audio alarm unavailable:", e);
+    }
+  }
+
+  function triggerCompletionAlarm() {
+    stopActiveAudio();
+    state.alarmRinging = true;
+    els.dismissWrap.classList.add("show");
+
+    const shouldLoop = state.loopAlarm && state.alarmSound !== "silent" && state.alarmVolume > 0;
+    if (state.alarmSound === "custom" && state.customAudioData) {
+      playSingleAlarmBurst(shouldLoop);
+    } else {
+      playSingleAlarmBurst(false);
+      if (shouldLoop) {
+        alarmLoopTimer = setInterval(() => {
+          if (!state.alarmRinging) {
+            stopActiveAudio();
+            return;
+          }
+          playSingleAlarmBurst(false);
+        }, 1600);
+      }
+    }
+  }
+
+  /* Navigation & Focus Mode */
+  function setTab(tabName) {
+    const isSettings = tabName === "settings";
+    state.activeTab = isSettings ? "settings" : "timer";
+    els.tabTimer.setAttribute("aria-selected", String(!isSettings));
+    els.tabSettings.setAttribute("aria-selected", String(isSettings));
+    els.panelTimer.classList.toggle("hidden", isSettings);
+    els.panelSettings.classList.toggle("hidden", !isSettings);
+  }
+
+  function applyZenMode(enabled) {
+    state.zenMode = Boolean(enabled);
+    document.body.classList.toggle("zen-mode", state.zenMode);
+    els.zenBtn.setAttribute("aria-pressed", String(state.zenMode));
+    els.zenLabel.textContent = state.zenMode ? "Exit Focus" : "Focus";
+    els.zenIcon.textContent = state.zenMode ? "✕" : "⛶";
+  }
+
+  function toggleZenMode() {
+    const nextState = !state.zenMode;
+    if (nextState && state.activeTab !== "timer") setTab("timer");
+    applyZenMode(nextState);
+
+    if (nextState) {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+    } else if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+  }
+
+  function applyDisplayMode(animate = false) {
+    els.flipModeToggle.checked = state.flipMode;
+    els.digitalClock.classList.toggle("hidden", state.flipMode);
+    els.flipClock.classList.toggle("hidden", !state.flipMode);
+    updateFlipDigits(
+      els.days.textContent,
+      els.hours.textContent,
+      els.minutes.textContent,
+      els.seconds.textContent,
+      animate
+    );
+  }
+
+  function setMessage(text, error = false) {
+    els.message.textContent = text;
+    els.message.style.color = error ? "var(--danger)" : "var(--muted)";
+  }
+
+  function showTarget() {
+    els.targetDisplay.textContent = state.target === null
+      ? "Choose a date and time or quick preset"
+      : formatTarget(state.target);
+    if (state.target !== null) els.input.value = toLocalInput(state.target);
+  }
+
+  function render(remaining, animateFlip = true) {
+    remaining = Math.max(0, remaining);
+    const totalSeconds = Math.ceil(remaining / 1000);
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+
+    const dayWidth = days >= 100 ? String(days).length : 2;
+    const dStr = pad(days, dayWidth);
+    const hStr = pad(hours);
+    const mStr = pad(minutes);
+    const sStr = pad(seconds);
+
+    els.days.classList.toggle("compact-digits", dayWidth >= 4);
+    els.days.textContent = dStr;
+    els.hours.textContent = hStr;
+    els.minutes.textContent = mStr;
+    els.seconds.textContent = sStr;
+
+    updateFlipDigits(dStr, hStr, mStr, sStr, animateFlip);
+    updateProgress(remaining);
+    updateDocumentTitle(remaining);
+  }
+
+  function updateButtons() {
+    els.start.disabled = state.running || state.target === null;
+    els.pause.disabled = !state.running;
+  }
+
+  function stopTicker() {
+    if (interval !== null) clearInterval(interval);
+    interval = null;
+  }
+
+  function finish() {
+    stopTicker();
+    state.running = false;
+    state.pausedRemaining = 0;
+    render(0, true);
+    els.status.textContent = "TARGET REACHED";
+    els.arrived.classList.add("show");
+    if (!state.alarmPlayed) {
+      state.alarmPlayed = true;
+      triggerCompletionAlarm();
+      triggerDesktopNotification();
+    }
+    save();
+    updateButtons();
+  }
+
+  function tick() {
+    if (state.target === null) return;
+    const remaining = state.running
+      ? state.target - Date.now()
+      : (state.pausedRemaining !== null ? state.pausedRemaining : state.target - Date.now());
+    if (state.running && remaining <= 0) {
+      finish();
+      return;
+    }
+    render(remaining, true);
+    if (state.running) els.status.textContent = "COUNTDOWN IN PROGRESS";
+    else if (state.pausedRemaining !== null) els.status.textContent = "COUNTDOWN PAUSED";
+    else if (state.target <= Date.now()) els.status.textContent = "TARGET TIME HAS PASSED";
+    else els.status.textContent = "READY WHEN YOU ARE";
+    els.arrived.classList.remove("show");
+    updateButtons();
+  }
+
+  function startTicker() {
+    stopTicker();
+    tick();
+    if (state.running) interval = setInterval(tick, 100);
+  }
+
+  function start() {
+    if (state.target === null) {
+      setMessage("Choose a valid target date and time first.", true);
+      setTab("settings");
+      return;
+    }
+    dismissAlarm();
+    if (state.pausedRemaining !== null) {
+      state.target = Date.now() + state.pausedRemaining;
+      if (!state.totalDuration || state.totalDuration < state.pausedRemaining) {
+        state.totalDuration = state.pausedRemaining;
+      }
+      state.pausedRemaining = null;
+    } else if (!state.totalDuration || state.totalDuration <= 0) {
+      state.totalDuration = Math.max(1000, state.target - Date.now());
+    }
+
+    if (state.target <= Date.now()) {
+      state.running = true;
+      state.alarmPlayed = false;
+      finish();
+      return;
+    }
+    state.running = true;
+    state.alarmPlayed = false;
+    els.arrived.classList.remove("show");
+    setMessage("");
+    save();
+    startTicker();
+  }
+
+  function pause() {
+    if (!state.running) return;
+    state.pausedRemaining = Math.max(0, state.target - Date.now());
+    state.running = false;
+    save();
+    stopTicker();
+    tick();
+  }
+
+  function reset() {
+    dismissAlarm();
+    if (state.target === null) {
+      state.running = false;
+      state.pausedRemaining = null;
+      state.alarmPlayed = false;
+      state.totalDuration = null;
+      stopTicker();
+      render(0, false);
+      tick();
+      save();
+      return;
+    }
+    state.running = false;
+    state.pausedRemaining = null;
+    state.alarmPlayed = false;
+    const rem = Math.max(0, state.target - Date.now());
+    state.totalDuration = rem > 0 ? rem : state.totalDuration;
+    stopTicker();
+    render(rem, false);
+    els.arrived.classList.remove("show");
+    setMessage("Timer reset to the selected target.");
+    save();
+    tick();
+  }
+
+  function applyTarget(autoStart = false) {
+    const raw = els.input.value;
+    if (!raw) {
+      setMessage("Please select both a date and a time.", true);
+      return;
+    }
+    const timestamp = new Date(raw).getTime();
+    if (!Number.isFinite(timestamp)) {
+      setMessage("That date and time is not valid.", true);
+      return;
+    }
+    if (timestamp <= Date.now()) {
+      setMessage("That target is in the past. Choose a future date and time.", true);
+      return;
+    }
+    dismissAlarm();
+    const duration = Math.max(1000, timestamp - Date.now());
+    state = {
+      ...state,
+      target: timestamp,
+      totalDuration: duration,
+      running: Boolean(autoStart),
+      pausedRemaining: null,
+      alarmPlayed: false
+    };
+    stopTicker();
+    els.arrived.classList.remove("show");
+    showTarget();
+    render(duration, false);
+    save();
+
+    if (autoStart) {
+      setMessage("");
+      setTab("timer");
+      startTicker();
+    } else {
+      tick();
+      setMessage("Target saved. Press Start whenever you're ready.");
+    }
+  }
+
+  function applyQuickPreset(btn) {
+    const now = Date.now();
+    let targetMs = null;
+    const quickMs = Number(btn.dataset.quickMs);
+    const special = btn.dataset.quickSpecial;
+    const suggestedTitle = btn.dataset.quickTitle || "";
+
+    if (Number.isFinite(quickMs) && quickMs > 0) {
+      targetMs = now + quickMs;
+    } else if (special === "newyear") {
+      const currentYear = new Date(now).getFullYear();
+      targetMs = new Date(currentYear + 1, 0, 1, 0, 0, 0, 0).getTime();
+    }
+
+    if (!targetMs || targetMs <= now) return;
+
+    if (suggestedTitle && !state.title.trim()) {
+      setEventTitle(suggestedTitle);
+    }
+
+    dismissAlarm();
+    const duration = Math.max(1000, targetMs - now);
+    state.target = targetMs;
+    state.totalDuration = duration;
+    state.running = true;
+    state.pausedRemaining = null;
+    state.alarmPlayed = false;
+
+    els.arrived.classList.remove("show");
+    setMessage("");
+    showTarget();
+    setTab("timer");
+    save();
+    startTicker();
+  }
+
+  /* Event Bindings */
+  els.tabTimer.addEventListener("click", () => setTab("timer"));
+  els.tabSettings.addEventListener("click", () => setTab("settings"));
+  els.zenBtn.addEventListener("click", toggleZenMode);
+
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement && state.zenMode) {
+      applyZenMode(false);
+    }
+  });
+
+  els.settingsTitleInput.addEventListener("input", e => setEventTitle(e.target.value));
+
+  document.querySelectorAll("[data-quick-ms], [data-quick-special]").forEach(btn => {
+    btn.addEventListener("click", () => applyQuickPreset(btn));
+  });
+
+  els.flipModeToggle.addEventListener("change", () => {
+    state.flipMode = els.flipModeToggle.checked;
+    applyDisplayMode(false);
+    save();
+  });
+
+  els.alarmPresetSelect.addEventListener("change", () => {
+    state.alarmSound = els.alarmPresetSelect.value;
+    setAudioMessage("");
+    save();
+  });
+
+  els.volumeSlider.addEventListener("input", () => {
+    state.alarmVolume = Number(els.volumeSlider.value);
+    els.volumeVal.textContent = `${state.alarmVolume}%`;
+    if (activeCustomAudio) activeCustomAudio.volume = state.alarmVolume / 100;
+    save();
+  });
+
+  els.loopAlarmToggle.addEventListener("change", () => {
+    state.loopAlarm = els.loopAlarmToggle.checked;
+    save();
+  });
+
+  els.notifToggle.addEventListener("change", async () => {
+    if (!("Notification" in window)) return;
+    if (!els.notifToggle.checked) {
+      state.notificationsEnabled = false;
+      syncNotificationUI();
+      save();
+      return;
+    }
+    if (Notification.permission === "granted") {
+      state.notificationsEnabled = true;
+      syncNotificationUI();
+      save();
+      return;
+    }
+    try {
+      const perm = await Notification.requestPermission();
+      state.notificationsEnabled = perm === "granted";
+      syncNotificationUI();
+      save();
+    } catch (e) {
+      state.notificationsEnabled = false;
+      syncNotificationUI();
+    }
+  });
+
+  els.customAudioInput.addEventListener("change", e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2.5 * 1024 * 1024) {
+      setAudioMessage("Audio file is too large (max 2.5 MB for local storage).", true);
+      els.customAudioInput.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        state.customAudioData = reader.result;
+        state.customAudioName = file.name;
+        state.alarmSound = "custom";
+        syncAlarmUI();
+        save();
+        setAudioMessage("Custom alarm sound saved.");
+      }
+    };
+    reader.onerror = () => {
+      setAudioMessage("Could not read the selected audio file.", true);
+    };
+    reader.readAsDataURL(file);
+  });
+
+  els.clearAudioBtn.addEventListener("click", () => {
+    stopActiveAudio();
+    state.customAudioData = null;
+    state.customAudioName = "";
+    if (state.alarmSound === "custom") state.alarmSound = "chime";
+    els.customAudioInput.value = "";
+    syncAlarmUI();
+    save();
+    setAudioMessage("Custom audio removed.");
+  });
+
+  els.presetRow.addEventListener("click", e => {
+    const btn = e.target.closest(".preset-btn");
+    if (!btn) return;
+    const preset = PRESETS[btn.dataset.preset];
+    if (!preset) return;
+    applyTheme(preset);
+    save();
+  });
+
+  [
+    [els.colorBg, "bg"],
+    [els.colorPanel, "panel"],
+    [els.colorText, "text"],
+    [els.colorAccent, "accent"]
+  ].forEach(([inputEl, key]) => {
+    inputEl.addEventListener("input", () => {
+      applyTheme({ ...state.colors, [key]: inputEl.value });
+      save();
+    });
+  });
+
+  els.resetColorsBtn.addEventListener("click", () => {
+    applyTheme(PRESETS.noir);
+    save();
+  });
+
+  els.start.addEventListener("click", start);
+  els.pause.addEventListener("click", pause);
+  els.reset.addEventListener("click", reset);
+  els.dismissAlarmBtn.addEventListener("click", dismissAlarm);
+  els.set.addEventListener("click", () => applyTarget(false));
+  els.setAndStart.addEventListener("click", () => applyTarget(true));
+  els.test.addEventListener("click", () => {
+    stopActiveAudio();
+    playSingleAlarmBurst(false);
+  });
+  els.input.addEventListener("keydown", e => {
+    if (e.key === "Enter") applyTarget(true);
+  });
+
+  /* Global Keyboard Shortcuts (Space, R, F, M, Escape) */
+  document.addEventListener("keydown", e => {
+    const active = document.activeElement;
+    const isFormField = active && (
+      active.tagName === "INPUT" ||
+      active.tagName === "TEXTAREA" ||
+      active.tagName === "SELECT" ||
+      active.isContentEditable
+    );
+
+    if (e.key === "Escape" && state.zenMode) {
+      applyZenMode(false);
+      return;
+    }
+
+    if (isFormField || e.metaKey || e.ctrlKey || e.altKey) return;
+
+    const key = e.key.toLowerCase();
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (state.alarmRinging) {
+        dismissAlarm();
+      } else if (state.running) {
+        pause();
+      } else if (state.target !== null) {
+        start();
+      }
+    } else if (key === "r") {
+      e.preventDefault();
+      reset();
+    } else if (key === "f") {
+      e.preventDefault();
+      toggleZenMode();
+    } else if (key === "m") {
+      e.preventDefault();
+      state.flipMode = !state.flipMode;
+      applyDisplayMode(false);
+      save();
+    }
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) tick();
+  });
+
+  /* Initialize Application */
+  els.timezone.textContent = "LOCAL TIME · " + (Intl.DateTimeFormat().resolvedOptions().timeZone || "DEVICE TIME");
+  load();
+  syncTitleInputs();
+  applyTheme(state.colors);
+  applyDisplayMode(false);
+  syncAlarmUI();
+  setTab("timer");
+
+  if (state.target !== null) {
+    showTarget();
+    if (state.running && state.target <= Date.now()) finish();
+    else startTicker();
+  } else {
+    render(0, false);
+    updateButtons();
+  }
+})();
+</script>
+</body>
+</html>
