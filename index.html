@@ -417,6 +417,31 @@ body.zen-mode .panel{padding:clamp(26px,5vw,48px)}
   .settings-head{align-items:flex-start;flex-direction:column;gap:5px}
   .shortcut-hints{display:none}
 }
+
+/* Landscape clock-only view for phones */
+@media (orientation:landscape) and (max-height:600px){
+  body{min-height:100svh;height:100svh;padding:8px 14px;overflow:hidden}
+  .app{width:100%;max-width:none}
+  .top,.hero{display:none!important}
+  .panel#panelTimer{
+    display:flex;flex-direction:column;justify-content:center;
+    width:100%;min-height:calc(100svh - 16px);
+    padding:8px 12px;margin:0;border:0;border-radius:0;
+    background:transparent;box-shadow:none;
+  }
+  .panel#panelTimer > :not(#digitalClock):not(#flipClock){display:none!important}
+  #digitalClock,#flipClock{width:100%;max-width:1100px;margin:auto}
+  .clock{gap:clamp(8px,2vw,22px)}
+  .unit{padding:clamp(8px,2vh,18px) 6px}
+  .number{font-size:clamp(38px,10vh,76px)}
+  .number.compact-digits{font-size:clamp(30px,8vh,60px)}
+  .unit-label{font-size:clamp(9px,2vh,12px);margin-top:8px}
+  .flip-clock{gap:clamp(8px,2vw,22px)}
+  .flip-digit{height:clamp(54px,18vh,112px);max-width:120px}
+  .flap span{font-size:clamp(34px,9vh,68px)}
+  .hidden{display:none!important}
+}
+
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{animation:none!important;transition:none!important}
 }
