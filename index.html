@@ -459,6 +459,7 @@ body.zen-mode .panel{padding:clamp(26px,5vw,48px)}
     <div class="brand"><span class="brand-mark">◷</span><span>EXACT TIME</span></div>
     <nav class="tabs" role="tablist" aria-label="Views">
       <button class="tab-btn" id="tabTimer" role="tab" type="button" aria-selected="true" aria-controls="panelTimer">Timer</button>
+      <button class="tab-btn" id="tabStopwatch" role="tab" type="button" aria-selected="false" aria-controls="panelStopwatch">Stopwatch</button>
       <button class="tab-btn" id="tabSettings" role="tab" type="button" aria-selected="false" aria-controls="panelSettings">Settings</button>
     </nav>
     <div class="live"><span class="dot"></span> PRECISION COUNTDOWN</div>
@@ -550,6 +551,7 @@ body.zen-mode .panel{padding:clamp(26px,5vw,48px)}
       <button class="btn primary" id="startBtn" type="button">▶ &nbsp;Start</button>
       <button class="btn" id="pauseBtn" type="button" disabled>Ⅱ &nbsp;Pause</button>
       <button class="btn" id="resetBtn" type="button">↺ &nbsp;Reset</button>
+      <button class="btn" id="cancelBtn" type="button">✕ &nbsp;Cancel</button>
     </div>
 
     <div class="shortcut-hints" aria-hidden="true">
@@ -557,6 +559,19 @@ body.zen-mode .panel{padding:clamp(26px,5vw,48px)}
       <span><kbd>R</kbd> Reset</span>
       <span><kbd>F</kbd> Focus Mode</span>
       <span><kbd>M</kbd> Flip Clock</span>
+    </div>
+  </section>
+
+  <!-- STOPWATCH TAB -->
+  <section class="panel hidden" id="panelStopwatch" role="tabpanel" aria-labelledby="tabStopwatch">
+    <div class="panel-top"><div class="status">STOPWATCH</div></div>
+    <div class="hero" style="margin-top:12px">
+      <h1 id="stopwatchDisplay" style="font-variant-numeric:tabular-nums;font-size:clamp(42px,10vw,76px);letter-spacing:-.05em">00:00:00.00</h1>
+      <p>Measure elapsed time to the nearest hundredth of a second.</p>
+    </div>
+    <div class="controls">
+      <button class="btn primary" id="stopwatchStart" type="button">▶ &nbsp;Start</button>
+      <button class="btn" id="stopwatchReset" type="button">↺ &nbsp;Reset</button>
     </div>
   </section>
 
@@ -768,7 +783,9 @@ body.zen-mode .panel{padding:clamp(26px,5vw,48px)}
     metaThemeColor: $("metaThemeColor"),
     tabTimer: $("tabTimer"),
     tabSettings: $("tabSettings"),
+    tabStopwatch: $("tabStopwatch"),
     panelTimer: $("panelTimer"),
+    panelStopwatch: $("panelStopwatch"),
     panelSettings: $("panelSettings"),
     zenBtn: $("zenBtn"),
     zenIcon: $("zenIcon"),
@@ -820,6 +837,10 @@ body.zen-mode .panel{padding:clamp(26px,5vw,48px)}
     start: $("startBtn"),
     pause: $("pauseBtn"),
     reset: $("resetBtn"),
+    cancel: $("cancelBtn"),
+    stopwatchDisplay: $("stopwatchDisplay"),
+    stopwatchStart: $("stopwatchStart"),
+    stopwatchReset: $("stopwatchReset"),
     set: $("setBtn"),
     setAndStart: $("setAndStartBtn"),
     test: $("testBtn"),
@@ -847,6 +868,10 @@ body.zen-mode .panel{padding:clamp(26px,5vw,48px)}
   };
 
   let interval = null;
+  let stopwatchInterval = null;
+  let stopwatchRunning = false;
+  let stopwatchStartedAt = 0;
+  let stopwatchElapsed = 0;
   let audioContext = null;
   let activeCustomAudio = null;
   let alarmLoopTimer = null;
@@ -1337,10 +1362,13 @@ body.zen-mode .panel{padding:clamp(26px,5vw,48px)}
   /* Navigation & Focus Mode */
   function setTab(tabName) {
     const isSettings = tabName === "settings";
-    state.activeTab = isSettings ? "settings" : "timer";
-    els.tabTimer.setAttribute("aria-selected", String(!isSettings));
+    const isStopwatch = tabName === "stopwatch";
+    state.activeTab = tabName;
+    els.tabTimer.setAttribute("aria-selected", String(!isSettings && !isStopwatch));
+    els.tabStopwatch.setAttribute("aria-selected", String(isStopwatch));
     els.tabSettings.setAttribute("aria-selected", String(isSettings));
-    els.panelTimer.classList.toggle("hidden", isSettings);
+    els.panelTimer.classList.toggle("hidden", isSettings || isStopwatch);
+    els.panelStopwatch.classList.toggle("hidden", !isStopwatch);
     els.panelSettings.classList.toggle("hidden", !isSettings);
   }
 
@@ -1532,6 +1560,65 @@ body.zen-mode .panel{padding:clamp(26px,5vw,48px)}
     tick();
   }
 
+  function cancelCountdown() {
+    dismissAlarm();
+    state.running = false;
+    state.target = null;
+    state.totalDuration = null;
+    state.pausedRemaining = null;
+    state.alarmPlayed = false;
+    stopTicker();
+    els.input.value = "";
+    els.arrived.classList.remove("show");
+    els.timerTitleWrap.classList.add("hidden");
+    render(0, false);
+    els.status.textContent = "COUNTDOWN CANCELLED";
+    setMessage("Countdown cancelled. Set a new target whenever you're ready.");
+    updateButtons();
+    save();
+  }
+
+  function formatStopwatch(ms) {
+    const centiseconds = Math.floor(ms / 10);
+    const hours = Math.floor(centiseconds / 360000);
+    const minutes = Math.floor((centiseconds % 360000) / 6000);
+    const seconds = Math.floor((centiseconds % 6000) / 100);
+    const fraction = centiseconds % 100;
+    return [hours, minutes, seconds].map(v => String(v).padStart(2, "0")).join(":") + "." + String(fraction).padStart(2, "0");
+  }
+
+  function updateStopwatch() {
+    const elapsed = stopwatchElapsed + (stopwatchRunning ? Date.now() - stopwatchStartedAt : 0);
+    els.stopwatchDisplay.textContent = formatStopwatch(elapsed);
+  }
+
+  function toggleStopwatch() {
+    if (stopwatchRunning) {
+      stopwatchElapsed += Date.now() - stopwatchStartedAt;
+      stopwatchRunning = false;
+      clearInterval(stopwatchInterval);
+      stopwatchInterval = null;
+      els.stopwatchStart.textContent = "▶  Resume";
+      els.stopwatchStart.classList.add("primary");
+    } else {
+      stopwatchStartedAt = Date.now();
+      stopwatchRunning = true;
+      stopwatchInterval = setInterval(updateStopwatch, 30);
+      els.stopwatchStart.textContent = "Ⅱ  Pause";
+      els.stopwatchStart.classList.add("primary");
+    }
+    updateStopwatch();
+  }
+
+  function resetStopwatch() {
+    stopwatchRunning = false;
+    if (stopwatchInterval !== null) clearInterval(stopwatchInterval);
+    stopwatchInterval = null;
+    stopwatchElapsed = 0;
+    els.stopwatchStart.textContent = "▶  Start";
+    updateStopwatch();
+  }
+
   function applyTarget(autoStart = false) {
     const raw = els.input.value;
     if (!raw) {
@@ -1611,6 +1698,7 @@ body.zen-mode .panel{padding:clamp(26px,5vw,48px)}
 
   /* Event Bindings */
   els.tabTimer.addEventListener("click", () => setTab("timer"));
+  els.tabStopwatch.addEventListener("click", () => setTab("stopwatch"));
   els.tabSettings.addEventListener("click", () => setTab("settings"));
   els.zenBtn.addEventListener("click", toggleZenMode);
 
@@ -1740,6 +1828,9 @@ body.zen-mode .panel{padding:clamp(26px,5vw,48px)}
   els.start.addEventListener("click", start);
   els.pause.addEventListener("click", pause);
   els.reset.addEventListener("click", reset);
+  els.cancel.addEventListener("click", cancelCountdown);
+  els.stopwatchStart.addEventListener("click", toggleStopwatch);
+  els.stopwatchReset.addEventListener("click", resetStopwatch);
   els.dismissAlarmBtn.addEventListener("click", dismissAlarm);
   els.set.addEventListener("click", () => applyTarget(false));
   els.setAndStart.addEventListener("click", () => applyTarget(true));
